@@ -1,0 +1,7 @@
+pandas
+xgboost
+h3
+streamlit
+faker
+numpy
+scikit-learn
