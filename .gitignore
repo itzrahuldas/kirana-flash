@@ -1,6 +1,26 @@
+# Node
+node_modules/
+npm-debug.log
+
+# Python
 __pycache__/
 *.pyc
+
+# Env
 .env
-venv/
+.venv/
+
+# Build
+dist/
+build/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
 .DS_Store
+Thumbs.db
+
 data/
+src/models/model.json
