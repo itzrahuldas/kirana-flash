@@ -47,8 +47,8 @@ def generate_data():
         quantity = random.randint(1, 5)
         weather = random.choice(weather_conditions)
         
-        # Simple Logic for holiday: Weekend = holiday? Or just random boolean
-        is_holiday = timestamp.weekday() >= 5 # Weekend as holiday
+        # Weekends count as holidays in this generated data.
+        is_holiday = timestamp.weekday() >= 5
         
         data.append({
             'timestamp': timestamp,

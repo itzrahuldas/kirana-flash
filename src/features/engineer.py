@@ -55,5 +55,4 @@ if __name__ == "__main__":
     df = load_and_process_data()
     print("Features Engineered.")
     print(df.head())
-    # You might want to save this intermediate file too
     df.to_csv('data/processed_features.csv', index=False)

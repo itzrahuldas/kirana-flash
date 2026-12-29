@@ -22,11 +22,7 @@ def load_model():
 
 @st.cache_data
 def load_data():
-    # Load processed features to get historical/validation data
-    # We might need raw data for mapping if processed lacks Lat/Lon centers.
-    # Engineer script agg by H3, so we need to map H3 to Lat/Lon for pydeck.
-    
-    # Let's load processed features for prediction
+    # Use the saved features if they exist, otherwise build them from the raw orders.
     if os.path.exists('data/processed_features.csv'):
         df = pd.read_csv('data/processed_features.csv')
     else:
@@ -50,32 +46,21 @@ df = load_data()
 st.sidebar.title("Kirana-Flash ⚡")
 st.sidebar.header("Settings")
 
-# City Selection (Just Dummy for now, filtered by existing data)
+# City Selection (the generated data only covers Bangalore)
 cities = ["Bangalore"]
 selected_city = st.sidebar.selectbox("Select City", cities)
 
 # SKU Selection
-skus = df['sku_id'].unique() if 'sku_id' in df.columns else ['sku_Milk', 'sku_Bread', 'sku_Chips'] # Encoding in Engineer might have changed cols
-# Check columns. engineer.py does: pd.get_dummies(..., prefix='sku')
-# So columns are like sku_Milk, sku_Bread.
-# We need to reverse this for selection or handle it. 
-# Better: User engineer.py kept the original columns? 
-# Looking at engineer.py: `final_df = pd.get_dummies(final_df, columns=['sku_id'], prefix='sku')`
-# It DROPS the original `sku_id` column by default. 
-# workaround: We can infer SKU from the column name that is 1. 
-# Or, for this demo, let's just pick based on available columns.
+# engineer.py one-hot encodes sku_id, so the SKU names come from the sku_ columns.
 sku_cols = [c for c in df.columns if c.startswith('sku_')]
 sku_names = [c.replace('sku_', '') for c in sku_cols]
 selected_sku_name = st.sidebar.selectbox("Select SKU", sku_names)
 
 # Filter by SKU
-# We need to filter the rows where sku_{name} == 1
 selected_sku_col = f"sku_{selected_sku_name}"
 df_sku = df[df[selected_sku_col] == 1].copy()
 
 # H3 Selection
-# Optional: Select an area/H3? Or show aggregate?
-# "Sidebar: Select City/Area" -> Let's list H3 indices or "Area 1", "Area 2"
 unique_h3 = df_sku['h3_index'].unique()
 selected_h3 = st.sidebar.selectbox("Select Area (H3 Index)", unique_h3)
 
@@ -83,34 +68,20 @@ selected_h3 = st.sidebar.selectbox("Select Area (H3 Index)", unique_h3)
 df_area = df_sku[df_sku['h3_index'] == selected_h3].copy()
 df_area.sort_values('timestamp_hour', inplace=True)
 
-# Main Logic: "Predicted vs Actual Demand" for next 24 hours.
-# We will simulate this by picking the LAST 24 hours available in the data as "Next 24h"
+# Compare predicted and actual demand for the last 24 hours in the data.
 last_time = df_area['timestamp_hour'].max()
 start_time = last_time - pd.Timedelta(hours=24)
-df_display = df_area[df_area['timestamp_hour'] > start_time].copy()
 
 # Generate Predictions
-# We need to prep features. 
-# Features used in training: everything except [demand, timestamp_hour, h3_index, h3_int] + h3_int
-# And we need to ensure columns match.
-# Ref from train.py: features = [c for c in df.columns if c not in ['demand', 'timestamp_hour', 'h3_index', 'h3_int']] + ['h3_int']
-# We need to recreate `h3_int`.
-df_display['h3_int'] = df_display['h3_index'].astype('category').cat.codes # WARNING: Codes might differ from training if category set differs.
-# Ideally we should load the encoder. For this hackathon scope, we assume consistency or just run with it.
-# To be safe, if we trained on full data, the codes are consistent provided we process full data same way.
-# But `cat.codes` on a subset (df_display) will be WRONG.
-# We must use the `df` (full) to get codes, then filter.
+# Use the same columns as train.py. Compute the H3 codes on the full data, then filter:
+# codes computed on a subset would not match the ones used in training.
 df['h3_int'] = df['h3_index'].astype('category').cat.codes
-# Re-filter
 df_display = df[(df['timestamp_hour'] > start_time) & (df['h3_index'] == selected_h3) & (df[selected_sku_col] == 1)].copy()
 
 features = [c for c in df_display.columns if c not in ['demand', 'timestamp_hour', 'h3_index', 'h3_int']]
 features.append('h3_int')
 
-# Reorder columns to match model (XGBoost is sensitive to column order/names)
-# We can't easily know train column order without saving it. 
-# We'll pass DMatrix with feature names?
-# XGBoost Booster inference expects DMatrix.
+# Pass the feature names, so XGBoost can check them against the model.
 dtest = xgb.DMatrix(df_display[features], feature_names=features) 
 
 # PREDICT
@@ -156,8 +127,7 @@ map_data['geometry'] = map_data['h3_index'].apply(h3_to_polygon)
 # Color scale
 max_demand = map_data['demand'].max() if not map_data.empty else 1
 def get_color(d):
-    # simple red (high) to green (low)? 
-    # Actually Green (Low) -> Red (High)
+    # Green for low demand, red for high demand
     norm = d / max_demand
     
     # R: 255 * norm, G: 255 * (1-norm)

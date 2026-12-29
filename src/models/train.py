@@ -5,9 +5,7 @@ from sklearn.model_selection import train_test_split
 import sys
 import os
 
-# Add src to path to import engineer if needed, but we can just import from features.engineer if package structure is correct
-# Or just load the csv created by engineer.py if we run them sequentially.
-# Let's import the function to ensures we get fresh data.
+# Make the src package importable when this file is run directly.
 sys.path.append(os.path.join(os.path.dirname(__file__), '../../'))
 from src.features.engineer import load_and_process_data
 
@@ -19,15 +17,8 @@ def train_model():
     else:
         df = load_and_process_data()
         
-    # Drop non-feature columns
-    # target = 'demand'
-    # features = everything else except timestamp_hour, h3_index? h3_index is categorical string.
-    # XGBoost handles categories? Or we need to encode H3?
-    # H3 is high cardinality. Target encoding or label encoding is better. 
-    # For now, let's just drop H3 and Timestamp for the simple model, 
-    # OR Label Encode H3. PROMPT didn't specify, but H3 is key.
-    # Let's Label Encode H3.
-    
+    # Features are all columns except the target and the timestamp.
+    # The H3 cell is a string, so it is label encoded as h3_int.
     df['h3_int'] = df['h3_index'].astype('category').cat.codes
     
     features = [c for c in df.columns if c not in ['demand', 'timestamp_hour', 'h3_index', 'h3_int']]
@@ -38,8 +29,7 @@ def train_model():
     y = df['demand']
     
     # Split
-    # Time-based split is better, but random is easier for 'dummy' task. user didn't specify.
-    # Let's do random.
+    # Random split. A split by time would be a fairer test for a forecast.
     X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
     
     print(f"Training on {X_train.shape[0]} samples, Testing on {X_test.shape[0]} samples.")
