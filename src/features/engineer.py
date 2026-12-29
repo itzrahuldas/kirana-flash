@@ -11,7 +11,7 @@ def load_and_process_data(input_file='data/raw_orders.csv', df=None):
     df['timestamp'] = pd.to_datetime(df['timestamp'])
     
     # Floor to hour
-    df['timestamp_hour'] = df['timestamp'].dt.floor('H')
+    df['timestamp_hour'] = df['timestamp'].dt.floor('h')
     
     # Aggregate demand
     # We group by relevant columns to keep them as features.

@@ -66,3 +66,8 @@ A **Streamlit** dashboard provides actionable insights:
     ```bash
     streamlit run app/main.py
     ```
+5.  **Run the Tests**:
+    ```bash
+    pip install pytest
+    pytest
+    ```
