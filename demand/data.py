@@ -83,7 +83,8 @@ def main() -> None:
     options.out.parent.mkdir(parents=True, exist_ok=True)
     hourly.to_parquet(options.out)
     print(f"{int(hourly.to_numpy().sum()):,} trips in {hourly.shape[1]} areas and {len(hourly):,} hours")
-    print(f"{(hourly == 0).to_numpy().mean():.0%} of all hours in an area have no trip")
+    opened = (hourly > 0).cummax()  # before its first trip, an area had no station
+    print(f"{(hourly == 0)[opened].sum().sum() / opened.sum().sum():.0%} of all hours in an area have no trip")
 
 
 if __name__ == "__main__":

@@ -2,7 +2,7 @@
 
     python -m demand.run
 
-February 2025 to June 2026 trains the model, July and August 2026 decide how many trees it gets. Then the model
+The end of January 2025 to June 2026 trains the model, July and August 2026 decide how many trees it gets. Then the model
 learns from all months until August and forecasts September to November 2026, always for the next day.
 """
 
@@ -20,6 +20,8 @@ from demand.table import features
 
 CHECK_FROM, TEST_FROM = pd.Timestamp("2026-07-01"), pd.Timestamp("2026-09-01")
 LOW, MIDDLE, HIGH = 0.1, 0.5, 0.9
+THANKSGIVING = pd.to_datetime(["2026-11-26", "2026-11-27", "2026-11-28"])  # the days with the largest differences
+SIZES = {"less than 1": (0, 1), "1 to 10": (1, 10), "10 or more": (10, np.inf)}  # usual units per hour
 
 
 def fit(table: pd.DataFrame, money: Money) -> RangeModel:
@@ -32,14 +34,21 @@ def fit(table: pd.DataFrame, money: Money) -> RangeModel:
 
 
 def forecasts(test: pd.DataFrame, ranges: pd.DataFrame) -> dict[str, np.ndarray]:
-    """One number per hour, from four simple rules and from the model."""
+    """One number per hour, from simple rules and from the model."""
     return {
         "Always zero": np.zeros(len(test)),
         "Same hour yesterday": test["yesterday"].fillna(0).to_numpy(),
         "Same hour last week": test["last_week"].fillna(0).to_numpy(),
         "Mean of the last 4 weeks": test["mean_4_weeks"].fillna(0).to_numpy(),
+        "Median of the last 8 weeks": test["rule_median_8_weeks"].fillna(0).to_numpy(),
+        "Mix of 8 weeks and similar days": mix(test, "rule_median_8_weeks", "rule_median_similar_days"),
         "XGBoost, middle of the range": ranges[MIDDLE].to_numpy(),
     }
+
+
+def mix(test: pd.DataFrame, *columns: str) -> np.ndarray:
+    """The average of the same weekday and hour in 8 weeks and of the same hour on similar days in 4 weeks."""
+    return test[list(columns)].mean(axis=1).fillna(0).to_numpy()
 
 
 def stocks(test: pd.DataFrame, ranges: pd.DataFrame, money: Money) -> dict[str, np.ndarray]:
@@ -49,6 +58,7 @@ def stocks(test: pd.DataFrame, ranges: pd.DataFrame, money: Money) -> dict[str, 
         "Same as last week": whole_units(last_week),
         "Last week plus 10 %": np.ceil(last_week * 1.1 - 1e-9).to_numpy(),
         "High value of the last 8 weeks": whole_units(test["high_8_weeks"].fillna(0)),
+        "Mix of 8 weeks and similar days": whole_units(mix(test, "high_8_weeks", "rule_high_similar_days")),
         "XGBoost, middle of the range": whole_units(ranges[MIDDLE]),
         "XGBoost, chosen by cost": whole_units(ranges[money.share]),
     }
@@ -68,18 +78,41 @@ def score_stock(demand: np.ndarray, stock: np.ndarray, days: int, money: Money) 
 
 
 def saving(test: pd.DataFrame, better: np.ndarray, other: np.ndarray, money: Money, rounds: int = 2000) -> dict[str, float]:
-    """Rupees saved per day, with a 95 % interval from drawing whole days again and again."""
-    demand = test["demand"].to_numpy()
-    gain = pd.Series(money.loss(demand, other) - money.loss(demand, better)).groupby(test["hour"].dt.normalize().to_numpy()).sum().to_numpy()
-    chance = np.random.default_rng(7)
-    means = gain[chance.integers(0, len(gain), (rounds, len(gain)))].mean(axis=1)
-    return {"per_day": float(gain.mean()), "low": float(np.quantile(means, 0.025)), "high": float(np.quantile(means, 0.975))}
+    """Rupees saved per day, with a 95 % interval from drawing whole weeks again and again.
+
+    Weeks and not days, because a good day is often followed by another good one.
+    """
+    demand, day = test["demand"].to_numpy(), test["hour"].dt.normalize()
+    daily = pd.Series(money.loss(demand, other) - money.loss(demand, better)).groupby(day.to_numpy()).sum()
+    weeks = daily.groupby(np.arange(len(daily)) // 7).agg(["sum", "size"]).to_numpy()
+    drawn = weeks[np.random.default_rng(7).integers(0, len(weeks), (rounds, len(weeks)))].sum(axis=1)
+    low, high = np.quantile(drawn[:, 0] / drawn[:, 1], (0.025, 0.975))
+    return {
+        "per_day": float(daily.mean()),
+        "low": float(low),
+        "high": float(high),
+        "per_day_without_thanksgiving": float(daily[~daily.index.isin(THANKSGIVING)].mean()),
+    }
+
+
+def coverage(test: pd.DataFrame, ranges: pd.DataFrame) -> dict[str, dict[str, float]]:
+    """How often the demand was inside the range, in whole units, for quiet and busy hours."""
+    demand, usual = test["demand"].to_numpy(), test["mean_8_weeks"].fillna(0).to_numpy()
+    low, high = whole_units(ranges[LOW]), whole_units(ranges[HIGH])
+    found = {}
+    for name, (least, most) in {"all": (0, np.inf), **SIZES}.items():
+        part = (usual >= least) & (usual < most)
+        if part.any():
+            found[name] = {
+                "share_of_demand": float(demand[part].sum() / demand.sum()),
+                "inside": float(((demand >= low) & (demand <= high))[part].mean()),
+                "above": float((demand > high)[part].mean()),
+            }
+    return found
 
 
 def evaluate(test: pd.DataFrame, ranges: pd.DataFrame, money: Money) -> dict:
     demand, days = test["demand"].to_numpy(), test["hour"].dt.normalize().nunique()
-    inside = (demand >= ranges[LOW]) & (demand <= ranges[HIGH])
-    busy = test["mean_8_weeks"].to_numpy() >= 1
     plans = stocks(test, ranges, money)
     chosen = plans["XGBoost, chosen by cost"]
     return {
@@ -88,14 +121,16 @@ def evaluate(test: pd.DataFrame, ranges: pd.DataFrame, money: Money) -> dict:
         "hours_without_demand": float((demand == 0).mean()),
         "units_per_day": float(demand.sum() / days),
         "forecasts": {name: score_forecast(demand, values) for name, values in forecasts(test, ranges).items()},
-        "inside_the_range": float(inside.mean()),
-        "inside_the_range_busy_hours": float(inside[busy].mean()),
-        "above_the_range_busy_hours": float((demand > ranges[HIGH])[busy].mean()),
+        "range": coverage(test, ranges),
         "pinball": {str(q): pinball(demand, ranges[q].to_numpy(), q) for q in ranges},
         "pinball_high_8_weeks": pinball(demand, test["high_8_weeks"].fillna(0).to_numpy(), money.share),
         "stocks": {name: score_stock(demand, stock, days, money) for name, stock in plans.items()},
         "saving": {name: saving(test, chosen, stock, money) for name, stock in plans.items() if stock is not chosen},
     }
+
+
+def rupees(value: float) -> str:
+    return f"{'-' if value < 0 else ''}₹{abs(value):,.0f}"
 
 
 def markdown(report: dict) -> str:
@@ -106,12 +141,11 @@ def markdown(report: dict) -> str:
     lines += [f"| {name} | {row['mean_error']:.2f} | {row['share_of_demand']:.0%} |" for name, row in report["forecasts"].items()]
     lines += ["", "| Stock for each hour | Lost per day | Demand served | Thrown away |", "|---|---:|---:|---:|"]
     lines += [f"| {name} | ₹{row['loss_per_day']:,.0f} | {row['served']:.0%} | {row['thrown_away']:.0%} |" for name, row in report["stocks"].items()]
-    lines += [
-        "",
-        f"The demand was inside the range (10 % to 90 %) in {report['inside_the_range']:.0%} of all hours.",
-        f"In busy hours: {report['inside_the_range_busy_hours']:.0%} inside, {report['above_the_range_busy_hours']:.0%} above.",
-    ]
-    lines += [f"Saved per day against '{name}': ₹{row['per_day']:,.0f} (95 % interval ₹{row['low']:,.0f} to ₹{row['high']:,.0f})"
+    lines += ["", "| Usual units per hour | Share of the demand | Inside the range | Above it |", "|---|---:|---:|---:|"]
+    lines += [f"| {name} | {row['share_of_demand']:.0%} | {row['inside']:.0%} | {row['above']:.0%} |" for name, row in report["range"].items()]
+    lines.append("")
+    lines += [f"Saved per day against '{name}': {rupees(row['per_day'])} (95 % interval {rupees(row['low'])} to {rupees(row['high'])}), "
+              f"without Thanksgiving {rupees(row['per_day_without_thanksgiving'])}"
               for name, row in report["saving"].items()]  # fmt: skip
     return "\n".join(lines)
 

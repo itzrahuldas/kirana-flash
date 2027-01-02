@@ -60,7 +60,8 @@ class RangeModel:
         return table["mean_8_weeks"].fillna(table["mean_7_days"]).fillna(0).to_numpy() + 1
 
     def _matrix(self, table: pd.DataFrame) -> xgb.DMatrix:
-        columns, level = table.drop(columns=[name for name in NOT_FEATURES if name in table]), self._level(table)
+        hidden = [name for name in table if name in NOT_FEATURES or name.startswith("rule_")]
+        columns, level = table.drop(columns=hidden), self._level(table)
         if "demand" not in table:
             return xgb.DMatrix(columns, enable_categorical=True)
         return xgb.DMatrix(columns, label=table["demand"] / level, weight=level, enable_categorical=True)

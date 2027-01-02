@@ -26,14 +26,41 @@
       "mean_error": 1.6197239835732253,
       "share_of_demand": 0.44409748847581026
     },
+    "Median of the last 8 weeks": {
+      "mean_error": 1.5590568266750247,
+      "share_of_demand": 0.42746370871784023
+    },
+    "Mix of 8 weeks and similar days": {
+      "mean_error": 1.4987493068447573,
+      "share_of_demand": 0.4109285345990111
+    },
     "XGBoost, middle of the range": {
       "mean_error": 1.4289728343043686,
       "share_of_demand": 0.39179715386738345
     }
   },
-  "inside_the_range": 0.8416712877016178,
-  "inside_the_range_busy_hours": 0.7772763597047901,
-  "above_the_range_busy_hours": 0.12426550086964697,
+  "range": {
+    "all": {
+      "share_of_demand": 1.0,
+      "inside": 0.9035971743375847,
+      "above": 0.06979771921787979
+    },
+    "less than 1": {
+      "share_of_demand": 0.0401980485999101,
+      "inside": 0.9579538705206889,
+      "above": 0.04204612947931103
+    },
+    "1 to 10": {
+      "share_of_demand": 0.38211613210291123,
+      "inside": 0.8773338991270611,
+      "above": 0.08714233753637246
+    },
+    "10 or more": {
+      "share_of_demand": 0.5776858192971787,
+      "inside": 0.7643918777475402,
+      "above": 0.12727653338915637
+    }
+  },
   "pinball": {
     "0.1": 0.2724745873793126,
     "0.5": 0.7144864171521843,
@@ -57,6 +84,11 @@
       "served": 0.8908253787778629,
       "thrown_away": 0.31516132474831915
     },
+    "Mix of 8 weeks and similar days": {
+      "loss_per_day": 23507.582417582416,
+      "served": 0.9066077897353182,
+      "thrown_away": 0.32011887558960656
+    },
     "XGBoost, middle of the range": {
       "loss_per_day": 28746.153846153848,
       "served": 0.7617335201882651,
@@ -71,23 +103,33 @@
   "saving": {
     "Same as last week": {
       "per_day": 10593.626373626374,
-      "low": 8456.14010989011,
-      "high": 12825.021978021978
+      "low": 7476.692307692308,
+      "high": 14010.549450549452,
+      "per_day_without_thanksgiving": 10535.795454545454
     },
     "Last week plus 10 %": {
       "per_day": 9436.703296703297,
-      "low": 7660.409340659341,
-      "high": 11269.673076923076
+      "low": 7086.0192307692305,
+      "high": 12001.420329670325,
+      "per_day_without_thanksgiving": 9139.772727272728
     },
     "High value of the last 8 weeks": {
       "per_day": 1636.5934065934066,
-      "low": 859.7747252747253,
-      "high": 2463.4642857142853
+      "low": 695.3983516483516,
+      "high": 3084.9505494505493,
+      "per_day_without_thanksgiving": 1099.090909090909
+    },
+    "Mix of 8 weeks and similar days": {
+      "per_day": 624.8351648351648,
+      "low": -325.13186813186815,
+      "high": 2035.8708791208771,
+      "per_day_without_thanksgiving": 103.4090909090909
     },
     "XGBoost, middle of the range": {
       "per_day": 5863.406593406594,
-      "low": 4623.17032967033,
-      "high": 6971.796703296702
+      "low": 4420.008241758242,
+      "high": 7231.892857142857,
+      "per_day_without_thanksgiving": 6080.909090909091
     }
   },
   "months": {
@@ -95,6 +137,7 @@
       "Same as last week": 35378.333333333336,
       "Last week plus 10 %": 34067.0,
       "High value of the last 8 weeks": 26245.666666666668,
+      "Mix of 8 weeks and similar days": 25345.333333333332,
       "XGBoost, middle of the range": 28985.333333333332,
       "XGBoost, chosen by cost": 24332.0
     },
@@ -102,6 +145,7 @@
       "Same as last week": 35004.51612903226,
       "Last week plus 10 %": 32766.774193548386,
       "High value of the last 8 weeks": 23351.290322580644,
+      "Mix of 8 weeks and similar days": 22321.290322580644,
       "XGBoost, middle of the range": 30214.516129032258,
       "XGBoost, chosen by cost": 23039.677419354837
     },
@@ -109,6 +153,7 @@
       "Same as last week": 29995.333333333332,
       "Last week plus 10 %": 30109.666666666668,
       "High value of the last 8 weeks": 24000.0,
+      "Mix of 8 weeks and similar days": 22895.666666666668,
       "XGBoost, middle of the range": 26989.666666666668,
       "XGBoost, chosen by cost": 21271.333333333332
     }

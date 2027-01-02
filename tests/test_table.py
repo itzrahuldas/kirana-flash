@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 
 from demand.data import count, find_files
-from demand.table import features, not_normal
+from demand.table import features, known_quantile, not_normal
 
 
 def trips(*rows):
@@ -48,6 +48,23 @@ def test_columns_mean_what_their_names_say():
     assert row["all_areas_yesterday"] == row["total_yesterday"] and row["all_areas_last_week"] == row["last_week"]
     assert row["trend"] == (row["total_7_days"] / 7 + 1) / (row["total_28_days"] / 28 + 1)
     assert (row["hour_of_day"], row["weekday"], row["holiday"]) == (9, 4, 0)
+
+
+def test_similar_days_are_of_the_same_kind():
+    """The demand is 100 at weekends and the number of the week on working days."""
+    hours = pd.date_range("2025-06-02", periods=24 * 7 * 12, freq="h")
+    values = np.where(hours.day_of_week >= 5, 100, np.arange(len(hours)) // 168)
+    table = features(series(values)).set_index("hour")
+    assert table.loc["2025-08-16 12:00", "rule_median_similar_days"] == 100  # a Saturday
+    assert table.loc["2025-08-15 12:00", "rule_median_similar_days"] == 8  # a Friday after 6, 5 x 7, 5 x 8, 5 x 9 and 4 x 10
+
+
+def test_the_fast_quantile_is_the_usual_one():
+    values = np.random.default_rng(3).poisson(3, (9, 400)).astype(float)
+    values[np.random.default_rng(4).random(values.shape) < 0.3] = np.nan
+    values[:, 0] = np.nan
+    fast = known_quantile(values, 0.75)
+    assert np.isnan(fast[0]) and np.allclose(fast[1:], np.nanquantile(values[:, 1:], 0.75, axis=0), equal_nan=True)
 
 
 def test_all_hours_of_a_day_know_the_same_past():
