@@ -1,0 +1,116 @@
+{
+  "money": {
+    "price": 40,
+    "cost": 10
+  },
+  "share": 0.75,
+  "trees": 50,
+  "days": 91,
+  "areas": 38,
+  "hours_without_demand": 0.4452467632663886,
+  "units_per_day": 3324.747252747253,
+  "forecasts": {
+    "Always zero": {
+      "mean_error": 3.647226173541963,
+      "share_of_demand": 1.0
+    },
+    "Same hour yesterday": {
+      "mean_error": 2.0595390216264438,
+      "share_of_demand": 0.5646864010153626
+    },
+    "Same hour last week": {
+      "mean_error": 1.9075270631916483,
+      "share_of_demand": 0.523007615219863
+    },
+    "Mean of the last 4 weeks": {
+      "mean_error": 1.6197239835732253,
+      "share_of_demand": 0.44409748847581026
+    },
+    "XGBoost, middle of the range": {
+      "mean_error": 1.4289728343043686,
+      "share_of_demand": 0.39179715386738345
+    }
+  },
+  "inside_the_range": 0.8416712877016178,
+  "inside_the_range_busy_hours": 0.7772763597047901,
+  "above_the_range_busy_hours": 0.12426550086964697,
+  "pinball": {
+    "0.1": 0.2724745873793126,
+    "0.5": 0.7144864171521843,
+    "0.75": 0.6342281691273541,
+    "0.9": 0.396139038759374
+  },
+  "pinball_high_8_weeks": 0.6746660799961425,
+  "stocks": {
+    "Same as last week": {
+      "loss_per_day": 33476.37362637363,
+      "served": 0.7580614241518814,
+      "thrown_away": 0.2704848421233432
+    },
+    "Last week plus 10 %": {
+      "loss_per_day": 32319.45054945055,
+      "served": 0.8175024458605463,
+      "thrown_away": 0.34183699264766537
+    },
+    "High value of the last 8 weeks": {
+      "loss_per_day": 24519.340659340658,
+      "served": 0.8908253787778629,
+      "thrown_away": 0.31516132474831915
+    },
+    "XGBoost, middle of the range": {
+      "loss_per_day": 28746.153846153848,
+      "served": 0.7617335201882651,
+      "thrown_away": 0.16434968635556038
+    },
+    "XGBoost, chosen by cost": {
+      "loss_per_day": 22882.747252747253,
+      "served": 0.8909311457204051,
+      "thrown_away": 0.2883821863887283
+    }
+  },
+  "saving": {
+    "Same as last week": {
+      "per_day": 10593.626373626374,
+      "low": 8456.14010989011,
+      "high": 12825.021978021978
+    },
+    "Last week plus 10 %": {
+      "per_day": 9436.703296703297,
+      "low": 7660.409340659341,
+      "high": 11269.673076923076
+    },
+    "High value of the last 8 weeks": {
+      "per_day": 1636.5934065934066,
+      "low": 859.7747252747253,
+      "high": 2463.4642857142853
+    },
+    "XGBoost, middle of the range": {
+      "per_day": 5863.406593406594,
+      "low": 4623.17032967033,
+      "high": 6971.796703296702
+    }
+  },
+  "months": {
+    "2026-09": {
+      "Same as last week": 35378.333333333336,
+      "Last week plus 10 %": 34067.0,
+      "High value of the last 8 weeks": 26245.666666666668,
+      "XGBoost, middle of the range": 28985.333333333332,
+      "XGBoost, chosen by cost": 24332.0
+    },
+    "2026-10": {
+      "Same as last week": 35004.51612903226,
+      "Last week plus 10 %": 32766.774193548386,
+      "High value of the last 8 weeks": 23351.290322580644,
+      "XGBoost, middle of the range": 30214.516129032258,
+      "XGBoost, chosen by cost": 23039.677419354837
+    },
+    "2026-11": {
+      "Same as last week": 29995.333333333332,
+      "Last week plus 10 %": 30109.666666666668,
+      "High value of the last 8 weeks": 24000.0,
+      "XGBoost, middle of the range": 26989.666666666668,
+      "XGBoost, chosen by cost": 21271.333333333332
+    }
+  }
+}
