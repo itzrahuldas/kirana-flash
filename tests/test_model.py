@@ -1,6 +1,9 @@
 """The range, the stock decision and the scores."""
 
 import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -65,6 +68,15 @@ def test_only_the_last_three_months_are_tested(result):
 def test_the_report_can_be_printed(result):
     text = markdown(json.loads(json.dumps(result[0])))
     assert text.count("| XGBoost") == 3 and "Same hour last week" in text and "95 % interval" in text
+
+
+def test_the_output_survives_an_old_windows_encoding(hourly, tmp_path):
+    hourly.rename(columns=str).iloc[:, :1].to_parquet(tmp_path / "hourly.parquet")
+    command = [sys.executable, "-m", "demand.run", "--hourly", tmp_path / "hourly.parquet", "--report", tmp_path / "r.json"]
+    old_windows = os.environ | {"PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"}
+    done = subprocess.run([*command, "--forecast", tmp_path / "f.parquet"], capture_output=True, env=old_windows)
+    assert done.returncode == 0, done.stderr.decode(errors="replace")[-800:]
+    assert "₹" in done.stdout.decode("utf-8")
 
 
 def test_the_model_only_gets_known_columns(result, hourly):

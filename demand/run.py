@@ -8,6 +8,7 @@ learns from all months until August and forecasts September to November 2026, al
 
 import argparse
 import json
+import sys
 from dataclasses import asdict
 from pathlib import Path
 
@@ -139,6 +140,7 @@ def main() -> None:
     parser.add_argument("--report", type=Path, default=Path("reports/results.json"))
     parser.add_argument("--forecast", type=Path, default=Path("data/forecast.parquet"))
     options = parser.parse_args()
+    sys.stdout.reconfigure(encoding="utf-8")  # Windows can't write the rupee sign into a file or a pipe otherwise
     report, _, shown = run(pd.read_parquet(options.hourly), Money())
     for path in (options.report, options.forecast):
         path.parent.mkdir(parents=True, exist_ok=True)
