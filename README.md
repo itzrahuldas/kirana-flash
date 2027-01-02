@@ -1,73 +1,127 @@
-# ⚡ Kirana-Flash: Hyperlocal Demand Forecasting for Q-Commerce
+# Kirana-Flash
 
-## 📌 Business Problem
-In the world of **Quick Commerce (10-minute delivery)**, inventory placement is the critical differentiator.
-*   **Stock-outs** result in immediate lost revenue and customer dissatisfaction.
-*   **Overstocking** perishables (Milk, Bread, Vegetables) leads to significant wastage and reduced margins.
+[![CI](https://github.com/itzrahuldas/kirana-flash/actions/workflows/ci.yml/badge.svg)](https://github.com/itzrahuldas/kirana-flash/actions/workflows/ci.yml)
 
-Traditional forecasting models operate at a City or Warehouse level. However, Q-Commerce demands **hyperlocal granularity**—knowing not just *how much* to stock, but *precisely where* demand will surge in the next hour.
+How many units should a small store prepare for each hour of tomorrow? This project forecasts a range for every hour and area, and turns it into a quantity.
 
-## 🚀 Solution
-**Kirana-Flash** is a specialized demand forecasting engine designed for high-velocity dark stores. It predicts demand for specific SKUs (e.g., Milk, Bread) at an **H3 Hexagon level (Resolution 9)** in hourly buckets.
+**The demand is real, but it isn't from a store.** Bike trips in Jersey City and Hoboken stand in for orders: one trip that starts in an area counts as one unit sold there. I found no public data with hourly orders of a store. Bike trips have a similar shape: rush hours, quiet nights, big differences between neighbourhoods.
 
-This enables Dark Store Managers to:
-1.  **Optimize Inventory**: Adjust stock levels dynamically based on predicted heatmaps.
-2.  **Reduce Wastage**: Lower safety stock for low-demand zones.
-3.  **Prevent Stock-outs**: Pre-fetch inventory for high-demand hexagonal zones before peak hours.
+![The forecast for one area and one day](assets/forecast.png)
 
-## 🛠️ Technical Architecture
+## Results
 
-### 1. Spatial Indexing with H3
-We moved away from traditional Zip Codes or Lat/Long radii.
-*   **Why H3?** Uber's Hexagonal Hierarchical Spatial Index allows us to bucket demand into uniform hexagonal cells (~0.1 km² area at Res 9). This handles the "Modifiable Areal Unit Problem" better than square grids and makes neighborhood adjacency calculations efficient.
+September to November 2026: 91 days, 38 areas, 45 % of the hours without any demand. Every night at midnight, the whole next day is planned.
 
-### 2. Zero-Inflated Demand Modeling (XGBoost + Tweedie)
-Q-Commerce data is extremely sparse. For any given Hexagon-Hour-SKU combination, the most common demand value is **0**.
-*   Standard regression (MSE/RMSE) biases towards the mean, often predicting "0.01 packets of milk", which is useless.
-*   **Solution**: We utilized **XGBoost with Tweedie Objective**. Ideally suited for zero-inflated distributions (Poisson-Gamma compound), it accurately models the probability of *no demand* vs. the *magnitude of demand* when it occurs.
+| Forecast | Mean error per hour | Error as a share of the demand |
+|---|---:|---:|
+| Always zero | 3.65 | 100% |
+| Same hour yesterday | 2.06 | 56% |
+| Same hour last week | 1.91 | 52% |
+| Mean of the last 4 weeks | 1.62 | 44% |
+| XGBoost, middle of the range | 1.43 | 39% |
 
-### 3. Feature Engineering
-*   **Lag Features**: Demand from T-1h, T-24h to capture daily seasonality.
-*   **Temporal Context**: Hour of Day, Day of Week, Is_Holiday (Weekend).
-*   **Environmental**: Weather conditions (Rain/Sunny) encoded as categorical features.
+| Stock for each hour | Lost per day | Demand served | Thrown away |
+|---|---:|---:|---:|
+| Same as last week | ₹33,476 | 76% | 27% |
+| Last week plus 10 % | ₹32,319 | 82% | 34% |
+| High value of the last 8 weeks | ₹24,519 | 89% | 32% |
+| XGBoost, middle of the range | ₹28,746 | 76% | 16% |
+| XGBoost, chosen by cost | ₹22,883 | 89% | 29% |
 
-## 📊 Dashboard & Visualization
-A **Streamlit** dashboard provides actionable insights:
-*   **Demand Heatmap**: `pydeck` visualization of H3 hexagons, colored by predicted demand intensity (Green → Red).
-*   **Inventory Optimizer**: One-click calculation of **Reorder Points** (Forecast + 10% Safety Stock).
+What I take from this:
 
-## 📉 Impact
-*   **Granularity**: Shifted from Warehouse-level to Neighborhood-level forecasting.
-*   **Accuracy**: Tweedie loss improved forecast reliability on sparse data compared to baseline RMSE models.
-*   **Actionability**: Managers can visually identify hot-zones in real-time.
+- **The model beats "same hour last week".** Its error is 25 % smaller, and the stock based on it loses 32 % less money.
+- **Against a good simple rule, the lead is small.** The rule is: take a high value of the last 8 weeks, for the same weekday and hour. The model saves ₹1,637 a day against it, about 7 % (95 % interval: ₹860 to ₹2,463). It is ahead in each of the three months, but in October only by ₹311.
+- **The range earns the money, not the better single number.** Stocking the middle of the range serves only 76 % of the demand and loses more than the simple rule. A missing unit costs three times as much as one too many, so it pays to prepare more than the middle.
+- **The range is a little too narrow.** 80 % of the demand should be inside it. In busy hours it is 78 %, with 12 % above it instead of 10 %.
 
-## 💻 Tech Stack
-*   **Language**: Python 3.9+
-*   **ML Core**: `XGBoost`, `Pandas`, `Scikit-Learn`
-*   **Spatial**: `H3`, `Pydeck`
-*   **App**: `Streamlit`
-*   **Data**: `Faker` (Synthetic data generation for simulation)
+`python -m demand.run` prints these numbers and saves all of them in [`reports/results.json`](reports/results.json).
 
-## 🏃 Run Instructions
+## From a range to a quantity
 
-1.  **Setup**:
-    ```bash
-    pip install -r requirements.txt
-    ```
-2.  **Generate Data**:
-    ```bash
-    python generate_data.py
-    ```
-3.  **Train Model**:
-    ```bash
-    python src/models/train.py
-    ```
-4.  **Launch Dashboard**:
-    ```bash
-    streamlit run app/main.py
-    ```
-5.  **Run the Tests**:
-    ```bash
-    pip install pytest
-    pytest
-    ```
+The story: a store prepares fresh snacks for every hour, and what isn't sold within the hour is thrown away. The prices are invented, because bikes have none:
+
+- A unit sells for ₹40 and costs ₹10.
+- One unit too few loses ₹30. One unit too many loses ₹10.
+
+Then the best quantity covers the demand in 30 / (30 + 10) = 75 % of all cases. This is the newsvendor rule. So the model also forecasts the value that the demand stays below in 75 % of the cases, and that is the stock. "Lost per day" compares with a store that knows the demand in advance. Other prices need another value: change the class `Money` in `demand/model.py`.
+
+## What the model knows
+
+Everything is from before midnight, for each area:
+
+- the demand at the same hour yesterday, two days ago, one week ago and two weeks ago
+- the mean at the same hour over the last 7 days, and at the same weekday and hour over the last 4 and 8 weeks, plus the high value of those 8 weeks
+- the total of yesterday, of the last 7 and of the last 28 days, and the trend between them
+- the total of all areas yesterday, and at the same hour last week
+- the hour, the weekday, the day of the year, US holidays and the area itself
+
+It doesn't know the weather. A forecast of tomorrow's rain would probably help a lot.
+
+## How it was tested
+
+| Months | Used for |
+|---|---|
+| February 2025 to June 2026 | training |
+| July and August 2026 | choosing the settings and the number of trees, then added to the training |
+| September to November 2026 | the test |
+
+- **Hours without demand count.** Half of all hours in an area have no trip. They are in the table with a 0, for training and for the test.
+- **Nothing from the future.** A test changes everything from a day on and checks that no known fact of that day changes.
+- **Closed is not the same as no demand.** In January and February 2026 there were 19 and 35 hours without a single trip anywhere. Those hours, and the hours when the clock changes, are left out.
+
+## Run it
+
+You need Python 3.11 or newer.
+
+```
+git clone https://github.com/itzrahuldas/kirana-flash.git
+cd kirana-flash
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+On macOS or Linux use `source .venv/bin/activate`.
+
+```
+python -m demand.data
+python -m demand.run
+streamlit run app.py
+```
+
+The first command downloads 24 files with trips (72 MB) from Citi Bike's public storage and counts them. The second trains and tests, in about 2 minutes. The app shows every day of the test.
+
+**Without the download,** this runs everything on invented trips. The numbers mean nothing then:
+
+```
+python -m tests.fake_trips data/fake
+python -m demand.data --offline --raw data/fake --out data/fake_hourly.parquet
+python -m demand.run --hourly data/fake_hourly.parquet --report data/fake_results.json --forecast data/fake_forecast.parquet
+```
+
+**Tests:**
+
+```
+pip install -r requirements-dev.txt
+pytest
+ruff check .
+```
+
+## What is in the repo
+
+- `demand/data.py`: gets the trips and counts them per hour and area (H3 hexagons of about 0.7 km²)
+- `demand/table.py`: what was known at midnight
+- `demand/model.py`: the range, the prices and the stock rule
+- `demand/run.py`: training, test and report
+- `app.py`: the app
+- `tests/`: tests, and the invented trips
+
+## Limits
+
+- Bike trips are not orders. The method carries over to a store, the numbers don't.
+- A trip needs a free bike. If a station was empty, the wish to ride isn't in the data. A store has the same problem with sold-out goods.
+- Every hour stands alone. Goods that keep longer than an hour need another rule.
+- Three months of one autumn are the test. Winter or summer could look different.
+
+The trips are from the [Citi Bike system data](https://citibikenyc.com/system-data), under the [NYCBS Data Use Policy](https://citibikenyc.com/data-sharing-policy). It doesn't allow passing on the raw data, so the repo doesn't hold it. This project is not connected with Citi Bike or Lyft.
