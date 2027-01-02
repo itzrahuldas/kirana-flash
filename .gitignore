@@ -1,26 +1,8 @@
-# Node
-node_modules/
-npm-debug.log
+# Citi Bike's license doesn't allow passing on the raw data
+/data/
 
-# Python
-__pycache__/
-*.pyc
-
-# Env
-.env
 .venv/
-
-# Build
-dist/
-build/
-
-# IDE
-.vscode/
-.idea/
-
-# OS
-.DS_Store
-Thumbs.db
-
-data/
-src/models/model.json
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.env
